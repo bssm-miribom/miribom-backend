@@ -23,6 +23,9 @@ def hash_password(pw: str) -> str:
     return salt.hex() + "$" + hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, 200_000).hex()
 
 
+DUMMY_HASH = hash_password(os.urandom(8).hex())
+
+
 def check_password(pw: str, stored: str) -> bool:
     salt, h = stored.split("$", 1)
     return hmac.compare_digest(hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex(), h)

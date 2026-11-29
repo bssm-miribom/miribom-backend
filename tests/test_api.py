@@ -221,3 +221,16 @@ def test_scenario_not_saved(client, city, donggu):
     assert client.get("/api/places/search", params={"scenario": "nope"}).status_code == 404
     # 평소 조회에는 scenario가 None
     assert client.get("/api/places/search").status_code in (200, 404)
+
+
+def test_login_lockout(client):
+    """같은 아이디·IP로 계속 틀리면 429, 맞는 비밀번호도 잠금 동안은 막힘"""
+    from app.core.config import settings
+    h = {"cf-connecting-ip": "203.0.113.9"}
+    for _ in range(settings.login_max_fails):
+        assert client.post("/api/auth/login", headers=h, json={"username": "donggu", "password": "x"}).status_code == 401
+    assert client.post("/api/auth/login", headers=h, json={"username": "donggu", "password": "pw"}).status_code == 429
+    # 다른 IP는 영향 없음
+    assert client.post("/api/auth/login", headers={"cf-connecting-ip": "203.0.113.10"},
+                       json={"username": "donggu", "password": "pw"}).status_code == 200
+    assert client.post("/api/auth/login", json={"username": "nobody", "password": "x"}).status_code == 401

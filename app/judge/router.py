@@ -1,4 +1,5 @@
 """판정 실행·재현 (S-01~S-05, A-07)과 실행 기록"""
+import logging
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -15,6 +16,7 @@ from app.dashboard import views
 from app.judge.jobs import JobBusy, run_daily_job
 from app.judge.models import DailyResult, DailyRun
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["판정·재현"])
 
 
@@ -28,8 +30,9 @@ async def _run(**kw):
         return await run_in_threadpool(run_daily_job, **kw)
     except JobBusy as e:
         raise HTTPException(409, str(e))
-    except Exception as e:
-        raise HTTPException(500, f"{type(e).__name__}: {e}")
+    except Exception:
+        log.exception("요청 처리 실패")
+        raise HTTPException(500, "판정 실행 실패. GET /api/admin/runs 의 error 또는 서버 기록을 볼 것")
 
 
 @router.post("/replay")
