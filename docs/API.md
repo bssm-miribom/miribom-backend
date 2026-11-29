@@ -173,6 +173,7 @@
 - 예측은 **'검색이 늘어난 만큼 방문도 늘어난다' 가정**: 최악 시나리오 값을 예측 중앙값으로 씀 (실측 모델은 검색에 거의 반응 안 함)
 - 응답은 대시보드 모양. `meta.scenario = {key, label, place_id, place, multiplier, start, assumption}` → 화면은 label·assumption을 꼭 표시
 - `meta.scenario.key`를 `?scenario=`로 넘기면 `/admin/dashboard`, `/admin/dashboard/rising`, `/admin/places/{id}`(부산시만), 시민 API 3개에서 같은 결과를 봄. 이때 실측 회신·점검표·공지·7일 추이는 실데이터와 안 섞음
+- ×1도 '검색=방문' 가정이 들어가서 3단계가 나올 수 있음 → 실제 판정 아님 (실제 판정은 `/admin/dashboard`)
 - 라즈베리파이 실측(판정일 9/21, 북항): ×1 → 3단계 (9/24 밀집도 8.6명/㎡), ×2 → 17.2, ×3 → 25.8
 
 ### 🆕 GET `/admin/runs`
@@ -214,7 +215,7 @@
 | PUT | `/admin/contacts/{org}` | 기관별 받는 곳 `{"channel": "sms|kakao|email", "to": "…"}` (부산시) |
 
 - 06시 판정 뒤 **2단계 이상 새로 오른 장소**만 관할 기관에 자동 발송 (같은 날 같은 단계 중복 없음)
-- 문안: `"[미리봄 3단계] 북항친수공원 · 내일 예상 4.2만~9.8만 명 · 병목 1㎡당 5.9명 · 점검표: <링크>"`. 판정 보류면 빠진 자료 덧붙임
+- 문안 모양 (숫자는 예시 값 · 실제 판정 아님): `"[미리봄 3단계] 북항친수공원 · 내일 예상 4.2만~9.8만 명 · 병목 1㎡당 5.9명 · 점검표: <링크>"`. 판정 보류면 빠진 자료 덧붙임
 - `status`: `dry_run`(받는 곳 있음, 기록만) · `no_contact`(받는 곳 없음) · `sent`·`failed`(실제 발송 붙인 뒤). `reason`: `auto`(06시) · `request`(조치 요청)
 - `NOTIFY_MODE=dry_run`(기본). 실제 발송은 `response/notify.py`의 `send()`만 바꾸면 됨 [팀 확인: 발송 수단·비용]
 
@@ -350,7 +351,7 @@
 ### 🆕 GET `/admin/models` (부산시)
 ```json
 {"scale": {"ready": true, "demo": false, "trained_at": "2026-10-31", "features": ["…"], "surge_elasticity": 1.0,
-           "metrics": {"d1_wape": 0.077, "d1_coverage": 0.706, "baseline_prev_day": 0.173, "baseline_weekday": 0.089}},
+           "metrics": {"d1_wape": 0.077, "d1_coverage": 0.785, "baseline_prev_day": 0.175, "baseline_weekday": 0.073, "eval": "rolling"}},
  "intent": {"ready": false, "name": "beomi/KcELECTRA-base-v2022", "threshold": 0.6, "trained_at": "2026-10-25",
             "metrics": null, "labelers": null, "reason": "모델 가중치 파일 없음 (models/intent/model.safetensors)"},
  "intent_counts": {"ready": false, "last_date": null},
@@ -358,6 +359,7 @@
  "threads": {"collect": false, "token": false, "note": "keyword_search 앱 심사 전에는 내 글만 검색됨"}}
 ```
 - `miribom_ai.model_status()`가 `models/`·`results/` 파일만 읽음 (무거운 라이브러리 안 불러옴)
+- `scale.metrics`는 여러 시점 평가(`results/rolling_eval.csv`, D+1 · 부캉이 제외 전체) 값. 요일·휴일 평균(7.3%)보다 약간 나쁘고 전날 값(17.5%)보다 좋음. `eval`: `rolling`(여러 시점) · `single`(한 번 나눈 평가, rolling 파일 없을 때)
 - 의도 모델 성능(`metrics`)은 다음 학습부터 `threshold.json`에 저장됨
 
 ### 🆕 POST `/admin/intent/classify` (부산시, 시연용)

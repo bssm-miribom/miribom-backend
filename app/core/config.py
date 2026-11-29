@@ -1,7 +1,13 @@
 """환경변수 설정. 값은 루트 .env에서 읽음 (docker-compose가 넣어줌)"""
+import logging
+import secrets
 from zoneinfo import ZoneInfo
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+DEV_JWT_SECRET = "dev-only-change-me"
+DEV_SEED_PASSWORD = "miribom1234"
 
 
 class Settings(BaseSettings):
@@ -23,10 +29,13 @@ class Settings(BaseSettings):
     miribom_home: str = "/srv/runtime"
 
     # 로그인 토큰
-    jwt_secret: str = "dev-only-change-me"
+    # 로그인 실패 제한: 같은 아이디·IP로 login_max_fails번 틀리면 login_lock_minutes분 막음
+    login_max_fails: int = 10
+    login_lock_minutes: int = 10
+    jwt_secret: str = DEV_JWT_SECRET
     jwt_hours: int = 12
     # 시연용 계정 비밀번호 (처음 실행 때 계정 생성)
-    seed_password: str = "miribom1234"
+    seed_password: str = DEV_SEED_PASSWORD
 
     # 경보 알림: dry_run(기록만, 기본) | send(실제 발송, 발송 수단 붙인 뒤)
     notify_mode: str = "dry_run"
@@ -50,5 +59,13 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+_log = logging.getLogger("miribom.config")
+if not settings.miribom_demo and settings.jwt_secret == DEV_JWT_SECRET:
+    # 코드에 공개된 기본 키로는 누구나 부산시 계정 토큰을 만들 수 있음 → 운영에서는 임시 키로 바꿈 (재시작하면 다시 로그인)
+    settings.jwt_secret = secrets.token_urlsafe(32)
+    _log.warning("JWT_SECRET이 기본값이라 임시 키를 만들어 씀. .env에 JWT_SECRET을 넣을 것")
+if not settings.miribom_demo and settings.seed_password == DEV_SEED_PASSWORD:
+    _log.warning("SEED_PASSWORD가 기본값임. 공개 서버라면 .env에서 바꾸고 계정 비밀번호도 바꿀 것")
 
 KST = ZoneInfo("Asia/Seoul")

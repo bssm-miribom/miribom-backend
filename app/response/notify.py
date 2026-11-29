@@ -40,7 +40,7 @@ def _man(n: int | None) -> str:
 
 
 def alert_text(row: dict, link: str) -> str:
-    """대시보드 한 줄(PlaceRow) → 알림 문안. 예: [미리봄 3단계] 북항친수공원 · 내일 예상 4.2만~9.8만 명 · …"""
+    """대시보드 한 줄(PlaceRow) → 알림 문안. 예(예시 값 · 실제 판정 아님): [미리봄 3단계] 북항친수공원 · 내일 예상 4.2만~9.8만 명 · …"""
     d1 = row.get("d1") or {}
     parts = [f"[미리봄 {STAGE_NAME.get(row['stage'], row['stage'])}] {row['name']}"]
     if d1:
