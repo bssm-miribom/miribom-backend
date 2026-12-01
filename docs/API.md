@@ -25,9 +25,9 @@
 | 값 | 이름 | 색 | 뜻 |
 |---|---|---|---|
 | `normal` | 평상 | - | 급상승 후보 아님 (목록에 안 나옴) |
-| `stage1` | 1단계 급상승 후보 | 노랑 | 검색 급증 감지 (지난 1년 상위 1% 2일 연속 또는 최댓값 초과) |
-| `stage2` | 2단계 주의 | 주황 | 예측 범위 상단 병목 밀집도 > 1㎡당 5명 |
-| `stage3` | 3단계 경계 | 빨강 | 예측 중앙값 병목 밀집도 > 1㎡당 5명 |
+| `stage1` | 1단계 관심 급증 | 노랑 | 검색 급증 감지 (지난 1년 상위 1% 2일 연속 또는 최댓값 초과) |
+| `stage2` | 2단계 혼잡 예상 | 주황 | 예측 범위 상단 병목 밀집도 > 1㎡당 5명 |
+| `stage3` | 3단계 위험 밀집 | 빨강 | 예측 중앙값 병목 밀집도 > 1㎡당 5명 |
 | `pending` | 판정 보류 | 회색 | 병목·평소 방문객 값이 없어 계산 안 됨 (위험 없음 아님) |
 | `failed` | 수집 실패 | 회색 | 자료 수집 오류 |
 
@@ -94,7 +94,8 @@
 
 ### ✅ GET `/admin/dashboard/rising?judge_day=&replay=&stage=`
 - A-03 표. 3·2단계만. `stage=stage3|stage2` 필터
-- 응답 `{"meta", "summary": {"stage3","stage2"}, "places": [PlaceRow + "stage_label"]}`
+- 응답 `{"meta", "summary": {"stage3","stage2"}, "places": [PlaceRow + "stage_label" + "action"]}`
+- 🆕 `action`: 단계별 대책 한 줄 (2단계 "교통·주차 점검", 3단계 "안전 인력 배치")
 - 없으면 `places: []` → "오늘 급상승 장소 없음"
 
 ### 🔧 GET `/admin/places/{id}?judge_day=&replay=` (A3 장소 상세)
@@ -113,6 +114,20 @@
 - `trend`: 최근 7일. 날짜는 자료 기준일(D-1)
 - `actual_visitors`: 6장 회신값. 지금은 빈 배열
 - 🆕 `intent`, `missing`, `checklist`, `trend[].intent_posts`
+- 🆕 `guide`: 현재 단계의 `{stage, number, name, action, criterion, items}` (아래 경보 기준과 같은 모양)
+
+### 🆕 GET `/admin/alert-criteria` (경보 기준·단계별 대책, 로그인 필요)
+```json
+{"limit_per_m2": 5.0,
+ "rule": "가장 좁은 길목(병목 구간)에 1㎡당 5명 이상 몰리면 위험으로 봄",
+ "density": "밀집도 = 하루 예상 방문객 × 가장 붐비는 1시간 비중 × 병목 통과 비율 ÷ 병목 면적",
+ "stages": [{"stage": "stage1", "number": 1, "name": "관심 급증", "action": "지켜보기",
+             "criterion": "검색량이 지난 1년 상위 1%를 2일 연속 넘거나 …", "items": ["현장 상황 모니터링", "동선 안내 표지 준비"]},
+            {"stage": "stage2", "number": 2, "name": "혼잡 예상", "action": "교통·주차 점검", …},
+            {"stage": "stage3", "number": 3, "name": "위험 밀집", "action": "안전 인력 배치", …}],
+ "other": [{"stage": "pending", …}, {"stage": "failed", …}]}
+```
+- 이름·대책은 제출 포스터 문구와 같음. `items`는 대응 점검표 기본 항목 (5장)
 
 ### ✅ GET `/admin/places`
 - 별칭·병목 입력용 장소 목록 `[{"id","name","district","aliases"}]` (관할 안만)
@@ -419,4 +434,4 @@
 
 ## 예보 날짜별 단계 (`forecasts[].stage`)
 
-`stage1`·`stage2`·`stage3`·`pending`·`failed`·`normal`. 판정 단계가 평상·보류·실패면 그대로, 아니면 그날 밀집도 중앙값 > 5 → `stage3`, 상단 > 5 → `stage2`, 아니면 `stage1`. 대시보드 `d1.stage`도 같음. `stage_label`은 "3단계 경계"·"2단계 주의"·"1단계 관심".
+`stage1`·`stage2`·`stage3`·`pending`·`failed`·`normal`. 판정 단계가 평상·보류·실패면 그대로, 아니면 그날 밀집도 중앙값 > 5 → `stage3`, 상단 > 5 → `stage2`, 아니면 `stage1`. 대시보드 `d1.stage`도 같음. `stage_label`은 "3단계 위험 밀집"·"2단계 혼잡 예상"·"1단계 관심 급증" (포스터 이름).
