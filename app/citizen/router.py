@@ -37,6 +37,13 @@ def place_brief(p: Place) -> dict:
     return {"id": p.id, "name": p.name, "district": p.district, "lat": p.lat, "lon": p.lon}
 
 
+@router.get("/meta")
+def citizen_meta(replay_day: date | None = ReplayDay, scenario: str | None = Scenario, s: Session = Depends(get_session)):
+    """홈 상단 '09.26 아침 7시 예보' 줄용: 판정일·생성 시각 (장소 목록 응답과 따로 받음)"""
+    row = _result(s, replay_day, scenario)
+    return {"meta": views.meta(row) if row else None, "disclaimer": views.DISCLAIMER}
+
+
 @router.get("/places/search")
 def search(q: str = "", lat: float | None = Query(None, ge=-90, le=90), lon: float | None = Query(None, ge=-180, le=180),
            replay_day: date | None = ReplayDay, scenario: str | None = Scenario, s: Session = Depends(get_session)):
