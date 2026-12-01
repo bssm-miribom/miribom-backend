@@ -18,6 +18,7 @@ def load_models():
     """모든 기능의 테이블을 Base에 등록 (create_all 전에 불러야 함)"""
     import app.auth.models  # noqa: F401
     import app.judge.models  # noqa: F401
+    import app.keywords.models  # noqa: F401
     import app.notices.models  # noqa: F401
     import app.places.models  # noqa: F401
     import app.response.models  # noqa: F401
