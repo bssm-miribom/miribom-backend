@@ -236,6 +236,36 @@ def test_login_lockout(client):
     assert client.post("/api/auth/login", json={"username": "nobody", "password": "x"}).status_code == 401
 
 
+def test_forecast_day_stage_and_labels(client, city, judged):
+    d = client.get("/api/admin/places/bukhang", headers=city).json()
+    from app.dashboard.views import STAGE_LABEL, day_stage
+    assert len(d["forecasts"]) == 3
+    for f in d["forecasts"]:   # 앞선 테스트가 단계를 바꿔도 같은 규칙이어야 함
+        assert f["stage"] == day_stage(d["stage"], f["density_mid"], f["density_high"])
+    row = next(p for p in client.get("/api/admin/dashboard", headers=city).json()["places"] if p["id"] == "bukhang")
+    assert row["d1"]["stage"] == d["forecasts"][0]["stage"]
+    assert STAGE_LABEL == {"stage3": "3단계 경계", "stage2": "2단계 주의", "stage1": "1단계 관심"}
+    assert day_stage("stage1", 5.1, 9) == "stage3" and day_stage("stage1", 2, 5.1) == "stage2"
+    assert day_stage("pending", 9, 9) == "pending" and day_stage("normal", 9, 9) == "normal"
+
+
+def test_response_targets(client, city, donggu, police, judged):
+    res = client.get("/api/admin/places/bukhang/response-targets", headers=city)
+    assert res.status_code == 200, res.text
+    orgs = {t["org"]: t for t in res.json()}
+    assert {"donggu", "police_dong"} <= set(orgs) and "busan" not in orgs
+    assert orgs["donggu"]["org_type"] == "district" and orgs["donggu"]["name"]
+    assert client.get("/api/admin/places/bukhang/response-targets", headers=donggu).status_code == 403
+
+
+def test_notice_one_and_citizen_meta(client, city, judged):
+    n = client.post("/api/admin/notices", headers=city, json={"title": "단건 조회", "body": "본문"}).json()
+    assert client.get(f"/api/notices/{n['id']}").json()["title"] == "단건 조회"
+    assert client.get("/api/notices/999999").status_code == 404
+    m = client.get("/api/meta").json()
+    assert m["meta"]["judge_day"] == "2026-09-20" and m["disclaimer"]
+
+
 def test_twice_daily_schedule():
     """기본 06시·18시 두 번. 별칭은 그 시각 뒤 처음 도는 판정의 판정일부터"""
     from datetime import datetime

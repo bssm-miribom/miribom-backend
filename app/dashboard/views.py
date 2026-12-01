@@ -66,14 +66,27 @@ def by_name(payload: dict) -> dict[str, dict]:
 
 
 # ===== 장소 한 곳 =====
+def day_stage(overall: str, density_mid, density_high) -> str:
+    """날짜별 단계. 판정 단계가 평상·보류·실패면 그대로, 아니면 밀집도로 (중앙값 > 5 → 3단계, 상단 > 5 → 2단계, 아니면 1단계)"""
+    if overall in ("normal", "pending", "failed"):
+        return overall
+    if (density_mid or 0) > LIMIT:
+        return "stage3"
+    if (density_high or 0) > LIMIT:
+        return "stage2"
+    return "stage1"
+
+
 def forecasts(p: dict) -> list[dict]:
+    overall = stage_of(p) if p else "normal"
     dens = p.get("밀집도") or {}
     out = []
     for h, v in sorted((p.get("예측") or {}).items(), key=lambda kv: int(kv[0])):
         d = dens.get(v["날짜"]) or {}
         out.append({"horizon": int(h), "date": v["날짜"], "low": v["하위10"], "mid": v["중앙값"], "high": v["상위90"],
                     "density_mid": d.get("중앙값"), "density_high": d.get("상위90"),
-                    "worst": v.get("최악"), "density_worst": d.get("최악")})
+                    "worst": v.get("최악"), "density_worst": d.get("최악"),
+                    "stage": day_stage(overall, d.get("중앙값"), d.get("상위90"))})
     return out
 
 
@@ -151,7 +164,7 @@ def dashboard(s: Session, row: DailyResult, acc: Account) -> dict:
 
 
 RISING = ("stage3", "stage2")   # A2 급상승 장소 목록에 띄우는 단계
-STAGE_LABEL = {"stage3": "3단계 대응 필요", "stage2": "2단계 사전 대비"}
+STAGE_LABEL = {"stage3": "3단계 경계", "stage2": "2단계 주의", "stage1": "1단계 관심"}
 
 
 def rising(s: Session, row: DailyResult, acc: Account, stage: str | None = None) -> dict:
