@@ -48,7 +48,7 @@ async def replay(body: ReplayIn, acc: Account = Depends(city_account), s: Sessio
 
 @router.post("/run")
 async def run_now(who: str = Depends(city_or_token), s: Session = Depends(get_session)):
-    """06시를 기다리지 않고 오늘 판정을 지금 실행"""
+    """예약 시각을 기다리지 않고 오늘 판정을 지금 실행"""
     row = await _run(trigger="manual")
     city = s.scalars(select(Account).where(Account.org_type == "city")).first()
     return views.dashboard(s, s.get(DailyResult, row.id), city)
@@ -56,7 +56,7 @@ async def run_now(who: str = Depends(city_or_token), s: Session = Depends(get_se
 
 @router.get("/runs")
 def runs(limit: int = 20, acc: Account = Depends(city_account), s: Session = Depends(get_session)):
-    """판정 실행 기록 (06시·수동·재현, 실패 포함). 최근 순"""
+    """판정 실행 기록 (예약·수동·재현, 실패 포함). 최근 순"""
     q = select(DailyRun).order_by(DailyRun.started_at.desc(), DailyRun.id.desc()).limit(min(max(limit, 1), 200))
     return [{"id": x.id, "trigger": x.trigger, "judge_day": str(x.judge_day) if x.judge_day else None,
              "status": x.status, "result_id": x.result_id, "places": x.places, "failed": x.failed,

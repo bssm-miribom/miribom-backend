@@ -17,10 +17,11 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     cors_origins: str = "http://localhost:8081,http://localhost:19006"
 
-    # 매일 판정 예약 (한국시간)
+    # 판정 예약 (한국시간). daily_hour(첫 판정, 지연 표시 기준) + daily_extra_hours(추가 판정, 쉼표로 여러 개, 비우면 하루 1번)
     scheduler_enabled: bool = True
     daily_hour: int = 6
     daily_minute: int = 0
+    daily_extra_hours: str = "18"
     # true면 네이버 키·학습 모델 없이 가짜 데이터로 판정 (개발용)
     miribom_demo: bool = True
 
@@ -52,6 +53,12 @@ class Settings(BaseSettings):
     threads_app_id: str = ""
     threads_app_secret: str = ""
     public_base_url: str = "http://localhost:8000"
+
+    @property
+    def run_hours(self) -> list[int]:
+        """판정이 도는 시(0~23) 목록. 예: [6, 18]"""
+        extra = {int(h) for h in self.daily_extra_hours.split(",") if h.strip()}
+        return sorted({self.daily_hour} | extra)
 
     @property
     def cors_list(self) -> list[str]:

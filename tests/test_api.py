@@ -234,3 +234,33 @@ def test_login_lockout(client):
     assert client.post("/api/auth/login", headers={"cf-connecting-ip": "203.0.113.10"},
                        json={"username": "donggu", "password": "pw"}).status_code == 200
     assert client.post("/api/auth/login", json={"username": "nobody", "password": "x"}).status_code == 401
+
+
+def test_twice_daily_schedule():
+    """기본 06시·18시 두 번. 별칭은 그 시각 뒤 처음 도는 판정의 판정일부터"""
+    from datetime import datetime
+
+    from app.core.config import KST, Settings
+    from app.places.router import applies_from
+    assert Settings().run_hours == [6, 18]
+    assert Settings(daily_extra_hours="").run_hours == [6]
+    assert applies_from(datetime(2026, 12, 1, 5, tzinfo=KST)) == "2026-12-01"
+    assert applies_from(datetime(2026, 12, 1, 12, tzinfo=KST)) == "2026-12-01"   # 18시 판정에 반영
+    assert applies_from(datetime(2026, 12, 1, 19, tzinfo=KST)) == "2026-12-02"
+
+
+def test_same_day_rerun_uses_latest(client, city, judged):
+    """같은 판정일을 두 번 돌려도 화면은 최신 결과 하나, 자동 알림은 다시 안 감"""
+    from app.core.db import SessionLocal
+    from app.response.models import Notification
+    from sqlalchemy import func, select
+    with SessionLocal() as s:
+        before = s.scalar(select(func.count()).select_from(Notification))
+    again = client.post("/api/admin/run", headers=city).json()
+    assert again["meta"]["judge_day"] == judged["meta"]["judge_day"]
+    runs = client.get("/api/admin/runs", headers=city).json()
+    latest = client.get("/api/admin/dashboard", headers=city).json()
+    assert latest["meta"]["generated_at"] == again["meta"]["generated_at"]
+    assert runs[0]["result_id"] > runs[1]["result_id"]
+    with SessionLocal() as s:
+        assert s.scalar(select(func.count()).select_from(Notification)) == before

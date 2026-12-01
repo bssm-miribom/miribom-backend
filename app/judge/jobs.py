@@ -1,4 +1,5 @@
-"""매일 06시 판정 작업
+"""판정 작업 (매일 06시·18시)
+18시는 같은 판정일을 한 번 더 돌림: 낮에 등록한 별칭·키워드, 늦게 올라온 자료, 06시 실패를 반영. 결과는 새 줄로 쌓이고 화면은 그날 최신 것을 씀
 순서: (선택) 어제 Threads 글 → 가볼래 글 수 → miribom_ai.run_daily (급증 탐지 → 규모 예측 → 경보) → 저장·캐시 → 2단계 이상 알림
 서버는 저장·캐시·알림만 하고 계산은 miribom_ai가 함"""
 import json
@@ -20,7 +21,7 @@ scheduler = BackgroundScheduler(timezone=KST)
 
 
 class JobBusy(RuntimeError):
-    """06시 작업이나 다른 수동 실행이 이미 돌고 있음"""
+    """예약 작업이나 다른 수동 실행이 이미 돌고 있음"""
 
 
 def collect_intent() -> str:
@@ -96,17 +97,18 @@ def _scheduled():
     try:
         run_daily_job(trigger="schedule")
     except Exception:
-        log.exception("06시 판정 실패")
+        log.exception("예약 판정 실패")
 
 
 def start_scheduler():
     if not settings.scheduler_enabled:
         return
     # CronTrigger는 스케줄러 시간대를 안 따라가서 직접 넣어야 함
-    scheduler.add_job(_scheduled, CronTrigger(hour=settings.daily_hour, minute=settings.daily_minute, timezone=KST),
+    hours = settings.run_hours
+    scheduler.add_job(_scheduled, CronTrigger(hour=",".join(map(str, hours)), minute=settings.daily_minute, timezone=KST),
                       id="daily", replace_existing=True, misfire_grace_time=3600, coalesce=True)
     scheduler.start()
-    log.info("예약 등록: 매일 %02d:%02d (Asia/Seoul)", settings.daily_hour, settings.daily_minute)
+    log.info("예약 등록: 매일 %s (Asia/Seoul)", ", ".join(f"{h:02d}:{settings.daily_minute:02d}" for h in hours))
 
 
 def stop_scheduler():
