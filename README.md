@@ -1,6 +1,6 @@
 # miribom-backend
 
-미리봄 대시보드 서버. FastAPI + PostgreSQL + Redis. AI 모델은 옆 폴더 `miribom-ai`를 설치해서 부르고, 매일 06시(한국시간) 판정을 서버 안 스케줄러(APScheduler)로 돌림
+미리봄 대시보드 서버. FastAPI + PostgreSQL + Redis. AI 모델은 옆 폴더 `miribom-ai`를 설치해서 부르고, 매일 06시·18시(한국시간) 판정을 서버 안 스케줄러(APScheduler)로 돌림
 
 ## 폴더 배치 (개발/)
 ```

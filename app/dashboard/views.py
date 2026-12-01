@@ -17,7 +17,7 @@ STAGE = {"평상": "normal", "1단계": "stage1", "2단계": "stage2", "3단계"
          "판정 보류": "pending", "수집 실패": "failed"}
 ORDER = {"stage3": 0, "stage2": 1, "stage1": 2, "pending": 3, "failed": 4, "normal": 5}
 CROWD_LABEL = {"free": "여유", "normal": "보통", "busy": "붐빔", "very_busy": "매우 붐빔", None: "예보 준비 중"}
-DISCLAIMER = "예측에 기반한 추정치이며 실제와 다를 수 있음 · 매일 07시 갱신"
+DISCLAIMER = "예측에 기반한 추정치이며 실제와 다를 수 있음 · 매일 07시·19시 갱신"
 
 
 # ===== 판정 결과 찾기 =====
