@@ -10,6 +10,7 @@ from app.core.config import KST, settings
 from app.auth.models import Account
 from app.judge.models import DailyResult
 from app.places.models import Alias, Place
+from app.dashboard.guide import guide_of
 from app.response.models import Checklist, Response, VisitorReport
 
 LIMIT = 5.0   # 1㎡당 5명 (miribom_ai.alert.judge.LIMIT와 같음)
@@ -164,7 +165,7 @@ def dashboard(s: Session, row: DailyResult, acc: Account) -> dict:
 
 
 RISING = ("stage3", "stage2")   # A2 급상승 장소 목록에 띄우는 단계
-STAGE_LABEL = {"stage3": "3단계 경계", "stage2": "2단계 주의", "stage1": "1단계 관심"}
+STAGE_LABEL = {"stage3": "3단계 위험 밀집", "stage2": "2단계 혼잡 예상", "stage1": "1단계 관심 급증"}   # 포스터 이름과 같음
 
 
 def rising(s: Session, row: DailyResult, acc: Account, stage: str | None = None) -> dict:
@@ -174,7 +175,8 @@ def rising(s: Session, row: DailyResult, acc: Account, stage: str | None = None)
     if stage:
         rows = [x for x in rows if x["stage"] == stage]
     return {"meta": meta(row), "summary": summary,
-            "places": [{**x, "stage_label": STAGE_LABEL[x["stage"]]} for x in rows]}
+            "places": [{**x, "stage_label": STAGE_LABEL[x["stage"]], "action": guide_of(x["stage"])["action"]}
+                       for x in rows]}
 
 
 def place_detail(s: Session, row: DailyResult, place: Place) -> dict:
@@ -200,6 +202,7 @@ def place_detail(s: Session, row: DailyResult, place: Place) -> dict:
                       "aliases": [a.alias for a in s.scalars(select(Alias).where(Alias.place_id == place.id))]},
             "stage": base["stage"], "reason": base["reason"], "worst_case": base["worst_case"],
             "missing": base["missing"], "response_level": base["response_level"],
+            "guide": guide_of(base["stage"]),
             "intent": {**intent_of(p), "model": "kcelectra" if intent_of(p)["posts"] is not None else None},
             "surge": {"ratio": surge.get("오늘 배수"), "top1pct": surge.get("상위 기준"),
                       "year_max": surge.get("1년 최대"), "reason": surge.get("이유")},

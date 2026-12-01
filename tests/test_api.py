@@ -244,7 +244,7 @@ def test_forecast_day_stage_and_labels(client, city, judged):
         assert f["stage"] == day_stage(d["stage"], f["density_mid"], f["density_high"])
     row = next(p for p in client.get("/api/admin/dashboard", headers=city).json()["places"] if p["id"] == "bukhang")
     assert row["d1"]["stage"] == d["forecasts"][0]["stage"]
-    assert STAGE_LABEL == {"stage3": "3단계 경계", "stage2": "2단계 주의", "stage1": "1단계 관심"}
+    assert STAGE_LABEL == {"stage3": "3단계 위험 밀집", "stage2": "2단계 혼잡 예상", "stage1": "1단계 관심 급증"}
     assert day_stage("stage1", 5.1, 9) == "stage3" and day_stage("stage1", 2, 5.1) == "stage2"
     assert day_stage("pending", 9, 9) == "pending" and day_stage("normal", 9, 9) == "normal"
 
@@ -294,3 +294,16 @@ def test_same_day_rerun_uses_latest(client, city, judged):
     assert runs[0]["result_id"] > runs[1]["result_id"]
     with SessionLocal() as s:
         assert s.scalar(select(func.count()).select_from(Notification)) == before
+
+
+def test_alert_criteria_and_guide(client, city, judged):
+    c = client.get("/api/admin/alert-criteria", headers=city).json()
+    assert c["limit_per_m2"] == 5.0
+    assert [(g["number"], g["name"], g["action"]) for g in c["stages"]] == [
+        (1, "관심 급증", "지켜보기"), (2, "혼잡 예상", "교통·주차 점검"), (3, "위험 밀집", "안전 인력 배치")]
+    assert all(g["items"] for g in c["stages"])
+    assert client.get("/api/admin/alert-criteria").status_code == 401
+    d = client.get("/api/admin/places/bukhang", headers=city).json()
+    assert d["guide"]["stage"] == d["stage"] and d["guide"]["action"]
+    for p in client.get("/api/admin/dashboard/rising", headers=city).json()["places"]:
+        assert p["action"]

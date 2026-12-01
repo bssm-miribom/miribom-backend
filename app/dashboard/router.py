@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import Account
 from app.auth.service import can_see, current_account
 from app.core.db import get_session
-from app.dashboard import views
+from app.dashboard import guide, views
 from app.places.models import Place
 
 router = APIRouter(prefix="/admin", tags=["대시보드"])
@@ -36,6 +36,12 @@ def dashboard_rising(judge_day: date | None = None, replay: bool = False, scenar
     """A-03 급상승 장소 목록. 3단계·2단계만 (1단계·판정 보류·수집 실패는 빠짐)"""
     _check_replay(replay, acc, scenario)
     return views.rising(s, views.result_or_404(s, judge_day, replay, scenario), acc, stage)
+
+
+@router.get("/alert-criteria")
+def alert_criteria(acc: Account = Depends(current_account)):
+    """경보 기준(1㎡당 5명)과 단계별 이름·대책·판정 기준·세부 대책"""
+    return guide.criteria()
 
 
 @router.get("/places/{place_id}")
