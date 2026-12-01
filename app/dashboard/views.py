@@ -135,8 +135,9 @@ def aliases_after(s: Session, row: DailyResult) -> dict[str, list[str]]:
 
 
 # ===== 관리자 =====
-def _rows(s: Session, row: DailyResult, acc: Account) -> list[dict]:
-    """계정 관할 안의 급상승 후보 행 (normal 제외). 단계 높은 순 → 급증 배수 높은 순"""
+def _rows(s: Session, row: DailyResult, acc: Account, normal: bool = False) -> list[dict]:
+    """계정 관할 안의 급상승 후보 행 (normal 제외). 단계 높은 순 → 급증 배수 높은 순
+    normal=True면 반대로 평상 장소만 (검색 관심 배수 높은 순)"""
     now = by_name(row.payload)
     prev_row = None if is_scenario(row) else s.scalars(
         select(DailyResult).where(DailyResult.replay == row.replay, DailyResult.demo == row.demo,
@@ -153,15 +154,18 @@ def _rows(s: Session, row: DailyResult, acc: Account) -> list[dict]:
     if not prev_row:
         for x in rows:
             x["is_new"] = x["new_alias"] is not None
-    rows = [x for x in rows if x["stage"] != "normal"]
+    rows = [x for x in rows if (x["stage"] == "normal") == normal]
     rows.sort(key=lambda x: (ORDER[x["stage"]], -(x["surge_ratio"] or 0)))
     return rows
 
 
 def dashboard(s: Session, row: DailyResult, acc: Account) -> dict:
+    """places: 경보 장소(평상 제외). normal_places: 평상 장소 (실제 판정 결과의 검색 관심 배수·참고 예측, 경보 아님)"""
     rows = _rows(s, row, acc)
+    normal = _rows(s, row, acc, normal=True)
     summary = {k: sum(x["stage"] == k for x in rows) for k in ("stage3", "stage2", "stage1", "pending")}
-    return {"meta": meta(row), "summary": summary, "places": rows}
+    summary["normal"] = len(normal)
+    return {"meta": meta(row), "summary": summary, "places": rows, "normal_places": normal}
 
 
 RISING = ("stage3", "stage2")   # A2 급상승 장소 목록에 띄우는 단계
