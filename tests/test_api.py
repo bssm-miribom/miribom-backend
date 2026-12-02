@@ -316,3 +316,27 @@ def test_alert_criteria_and_guide(client, city, judged):
     assert d["guide"]["stage"] == d["stage"] and d["guide"]["action"]
     for p in client.get("/api/admin/dashboard/rising", headers=city).json()["places"]:
         assert p["action"]
+
+
+def test_keyword_candidate(client, city, donggu):
+    """신규 키워드 → 후보 장소 (demo: 받아 둔 데이터랩 파일, 판정일 전날까지만)"""
+    assert client.post("/api/admin/keyword-candidates", headers=donggu, json={"keyword": "부캉이"}).status_code == 403
+    res = client.post("/api/admin/keyword-candidates", headers=city, json={"keyword": "부캉이", "judge_day": "2026-09-19"})
+    assert res.status_code == 201, res.text
+    c = res.json()
+    assert c["status"] == "pending" and c["suggested_place"] == "북항친수공원" and c["confidence"] == "높음"
+    assert c["data_until"] == "2026-09-18" and c["onset_day"] == "2026-09-18"
+    assert c["stage_hint"] == "1단계(관심 급증)"
+    # 행사 이름은 장소 검색이 같이 안 뛰어서 '낮음' → 관리자가 직접 고름
+    weak = client.post("/api/admin/keyword-candidates", headers=city,
+                       json={"keyword": "부산불꽃축제", "judge_day": "2025-11-15"}).json()
+    assert weak["confidence"] == "낮음" and weak["suggested_place"] is None and weak["stage_hint"] is None
+    assert client.post(f"/api/admin/keyword-candidates/{weak['id']}/approve", headers=city).status_code == 400
+    assert client.post(f"/api/admin/keyword-candidates/{weak['id']}/reject", headers=city).json()["status"] == "rejected"
+    # 승인 = 별칭 등록 (이미 부캉이 별칭이 있으면 409)
+    res = client.post(f"/api/admin/keyword-candidates/{c['id']}/approve", headers=city)
+    assert res.status_code in (200, 409), res.text
+    if res.status_code == 200:
+        assert res.json()["status"] == "approved" and res.json()["alias"]["place_id"] == "bukhang"
+    assert len(client.get("/api/admin/keyword-candidates?status=rejected", headers=city).json()) >= 1
+    assert client.post("/api/admin/keyword-candidates", headers=city, json={"keyword": "없는키워드xyz"}).status_code == 404

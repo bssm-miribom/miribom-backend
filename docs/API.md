@@ -387,6 +387,18 @@
 - 한 번에 최대 20문장. 입력 문장은 저장 안 함. 모델 없으면 503
 - 첫 호출 때 모델을 불러와 메모리에 둠 (2vCPU·4GB 서버라 응답 시간 확인 필요 [팀 확인])
 
+### 🆕 신규 키워드 후보 (부산시) — 자동 확정 없음
+| 상태 | 경로 | 설명 |
+|---|---|---|
+| 🆕 | POST `/admin/keyword-candidates` | 요청 `{"keyword": "부캉이", "judge_day": "2026-09-19"}`(judge_day 비우면 오늘, 자료는 그 전날까지). 201 + 후보 1건 저장(`pending`). 검색 지수 파일 없으면 404(demo), 수집 실패 502 |
+| 🆕 | GET `/admin/keyword-candidates?status=` | 목록 (최신순). status = pending·approved·rejected |
+| 🆕 | POST `/admin/keyword-candidates/{id}/approve` | 요청 `{"place_id": "bukhang"}`(비우면 추천 장소). 승인 = 별칭 등록, 등록 시각부터 판정 반영. 추천 없음 400, 이미 처리 409, 별칭 중복 409 |
+| 🆕 | POST `/admin/keyword-candidates/{id}/reject` | 거절 기록만 남김 |
+
+응답 필드: `id, keyword, judge_day, status, suggested_place, suggested_place_id, confidence(높음·보통·낮음), reason, onset_day(단어 검색이 뜬 날), data_until, source, stage_hint, candidates[{place, search_ratio, prev_day_ratio, corr}], created_by, created_at, decided_by, decided_at, alias_id`
+- 비교 장소 = DB 추적 장소(기본 검색어만, 별칭 제외) + miribom-ai `data/link_pool.csv`
+- `stage_hint`: 단어 검색과 장소 검색이 둘 다 올라 신뢰도 보통 이상이면 `"1단계(관심 급증)"`, 아니면 null. 2·3단계는 여기서 안 냄 (규모 예측 밀집도로)
+
 ---
 
 ## 10. Threads 콜백·기타
