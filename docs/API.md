@@ -88,8 +88,9 @@
 
 ### ✅ GET `/admin/dashboard?judge_day=&replay=`
 - 지도·요약 줄용. `normal` 뺀 전체 단계
-- 응답 `{"meta": JudgeMeta, "summary": {"stage3","stage2","stage1","pending"}, "places": [PlaceRow]}`
+- 응답 `{"meta": JudgeMeta, "summary": {"stage3","stage2","stage1","pending","normal"}, "places": [PlaceRow], "normal_places": [PlaceRow]}`
 - 정렬: 단계 높은 순 → 급증 배수 높은 순. 관할 밖 장소 빠짐
+- 🆕 `normal_places`: 평상 장소 (같은 판정 결과의 실제 검색 관심 배수 `surge_ratio`, 참고 예측 `d1`). 경보 아님. `d1.stage`는 항상 `normal`, 평소 방문객 값이 없으면 `d1: null`
 - `replay=true`는 부산시만 (403). 결과 없으면 404
 
 ### ✅ GET `/admin/dashboard/rising?judge_day=&replay=&stage=`

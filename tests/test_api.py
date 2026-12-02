@@ -20,6 +20,15 @@ def test_dashboard_and_detail(client, city, judged):
     assert client.get("/api/admin/dashboard/rising", headers=city).status_code == 200
 
 
+def test_dashboard_normal_places(client, city, judged):
+    """평상 장소는 places에 안 나오고 normal_places에 따로 나옴 (참고 예측 포함)"""
+    d = client.get("/api/admin/dashboard", headers=city).json()
+    assert all(p["stage"] != "normal" for p in d["places"])
+    assert d["normal_places"] and all(p["stage"] == "normal" for p in d["normal_places"])
+    assert d["summary"]["normal"] == len(d["normal_places"])
+    assert all(p["d1"] and p["d1"]["stage"] == "normal" for p in d["normal_places"])
+
+
 def test_runs_recorded(client, city, judged):
     runs = client.get("/api/admin/runs", headers=city).json()
     assert runs[0]["status"] == "ok" and runs[0]["trigger"] == "manual" and runs[0]["places"] >= 5
