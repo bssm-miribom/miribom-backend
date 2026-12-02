@@ -40,6 +40,17 @@ class ResponseIn(BaseModel):
     request_to: list[str] = Field(default_factory=list, description="조치 요청할 기관 계정 username")
 
 
+@router.get("/places/{place_id}/response-targets")
+def response_targets(place_id: str, acc: Account = Depends(city_account), s: Session = Depends(get_session)):
+    """조치 요청을 보낼 수 있는 기관 목록 (request_to에 org 값을 넣음). 관할 구청·시설 관리기관 + 경찰서(요청 받으면 그 장소를 보게 됨)"""
+    p = _place(s, place_id, acc)
+    out = []
+    for a in s.scalars(select(Account).where(Account.org_type != "city").order_by(Account.org_type, Account.username)):
+        if a.org_type == "police" or can_see(a, p):
+            out.append({"org": a.username, "name": a.org_name, "org_type": a.org_type})
+    return out
+
+
 @router.put("/places/{place_id}/response")
 def set_response(place_id: str, body: ResponseIn, acc: Account = Depends(city_account),
                  s: Session = Depends(get_session)):

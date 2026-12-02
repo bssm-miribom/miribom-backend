@@ -21,7 +21,7 @@ class DailyResult(Base):
 
 
 class DailyRun(Base):
-    """판정 실행 기록 (06시·수동·재현). 실패도 남김"""
+    """판정 실행 기록 (예약·수동·재현). 실패도 남김"""
     __tablename__ = "daily_runs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

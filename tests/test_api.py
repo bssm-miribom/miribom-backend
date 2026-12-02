@@ -236,6 +236,79 @@ def test_login_lockout(client):
     assert client.post("/api/auth/login", json={"username": "nobody", "password": "x"}).status_code == 401
 
 
+def test_forecast_day_stage_and_labels(client, city, judged):
+    d = client.get("/api/admin/places/bukhang", headers=city).json()
+    from app.dashboard.views import STAGE_LABEL, day_stage
+    assert len(d["forecasts"]) == 3
+    for f in d["forecasts"]:   # 앞선 테스트가 단계를 바꿔도 같은 규칙이어야 함
+        assert f["stage"] == day_stage(d["stage"], f["density_mid"], f["density_high"])
+    row = next(p for p in client.get("/api/admin/dashboard", headers=city).json()["places"] if p["id"] == "bukhang")
+    assert row["d1"]["stage"] == d["forecasts"][0]["stage"]
+    assert STAGE_LABEL == {"stage3": "3단계 위험 밀집", "stage2": "2단계 혼잡 예상", "stage1": "1단계 관심 급증"}
+    assert day_stage("stage1", 5.1, 9) == "stage3" and day_stage("stage1", 2, 5.1) == "stage2"
+    assert day_stage("pending", 9, 9) == "pending" and day_stage("normal", 9, 9) == "normal"
+
+
+def test_response_targets(client, city, donggu, police, judged):
+    res = client.get("/api/admin/places/bukhang/response-targets", headers=city)
+    assert res.status_code == 200, res.text
+    orgs = {t["org"]: t for t in res.json()}
+    assert {"donggu", "police_dong"} <= set(orgs) and "busan" not in orgs
+    assert orgs["donggu"]["org_type"] == "district" and orgs["donggu"]["name"]
+    assert client.get("/api/admin/places/bukhang/response-targets", headers=donggu).status_code == 403
+
+
+def test_notice_one_and_citizen_meta(client, city, judged):
+    n = client.post("/api/admin/notices", headers=city, json={"title": "단건 조회", "body": "본문"}).json()
+    assert client.get(f"/api/notices/{n['id']}").json()["title"] == "단건 조회"
+    assert client.get("/api/notices/999999").status_code == 404
+    m = client.get("/api/meta").json()
+    assert m["meta"]["judge_day"] == "2026-09-20" and m["disclaimer"]
+
+
+def test_twice_daily_schedule():
+    """기본 06시·18시 두 번. 별칭은 그 시각 뒤 처음 도는 판정의 판정일부터"""
+    from datetime import datetime
+
+    from app.core.config import KST, Settings
+    from app.places.router import applies_from
+    assert Settings().run_hours == [6, 18]
+    assert Settings(daily_extra_hours="").run_hours == [6]
+    assert applies_from(datetime(2026, 12, 1, 5, tzinfo=KST)) == "2026-12-01"
+    assert applies_from(datetime(2026, 12, 1, 12, tzinfo=KST)) == "2026-12-01"   # 18시 판정에 반영
+    assert applies_from(datetime(2026, 12, 1, 19, tzinfo=KST)) == "2026-12-02"
+
+
+def test_same_day_rerun_uses_latest(client, city, judged):
+    """같은 판정일을 두 번 돌려도 화면은 최신 결과 하나, 자동 알림은 다시 안 감"""
+    from app.core.db import SessionLocal
+    from app.response.models import Notification
+    from sqlalchemy import func, select
+    with SessionLocal() as s:
+        before = s.scalar(select(func.count()).select_from(Notification))
+    again = client.post("/api/admin/run", headers=city).json()
+    assert again["meta"]["judge_day"] == judged["meta"]["judge_day"]
+    runs = client.get("/api/admin/runs", headers=city).json()
+    latest = client.get("/api/admin/dashboard", headers=city).json()
+    assert latest["meta"]["generated_at"] == again["meta"]["generated_at"]
+    assert runs[0]["result_id"] > runs[1]["result_id"]
+    with SessionLocal() as s:
+        assert s.scalar(select(func.count()).select_from(Notification)) == before
+
+
+def test_alert_criteria_and_guide(client, city, judged):
+    c = client.get("/api/admin/alert-criteria", headers=city).json()
+    assert c["limit_per_m2"] == 5.0
+    assert [(g["number"], g["name"], g["action"]) for g in c["stages"]] == [
+        (1, "관심 급증", "지켜보기"), (2, "혼잡 예상", "교통·주차 점검"), (3, "위험 밀집", "안전 인력 배치")]
+    assert all(g["items"] for g in c["stages"])
+    assert client.get("/api/admin/alert-criteria").status_code == 401
+    d = client.get("/api/admin/places/bukhang", headers=city).json()
+    assert d["guide"]["stage"] == d["stage"] and d["guide"]["action"]
+    for p in client.get("/api/admin/dashboard/rising", headers=city).json()["places"]:
+        assert p["action"]
+
+
 def test_keyword_candidate(client, city, donggu):
     """신규 키워드 → 후보 장소 (demo: 받아 둔 데이터랩 파일, 판정일 전날까지만)"""
     assert client.post("/api/admin/keyword-candidates", headers=donggu, json={"keyword": "부캉이"}).status_code == 403

@@ -82,7 +82,7 @@ def notify(s: Session, place: Place, judge_day: date, row: dict, orgs: list[Acco
 
 
 def auto_notify(s: Session, result: DailyResult) -> int:
-    """06시 판정 뒤 2단계 이상인 장소를 관할 기관에 알림. 같은 날 같은 단계로 이미 보냈으면 건너뜀"""
+    """예약 판정 뒤 2단계 이상인 장소를 관할 기관에 알림. 같은 날 같은 단계로 이미 보냈으면 건너뜀 (18시 재판정에서 단계가 올랐을 때만 새로 보냄)"""
     from app.dashboard import views
     if result.replay:
         return 0

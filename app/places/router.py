@@ -18,10 +18,10 @@ router = APIRouter(prefix="/admin", tags=["장소 입력"])
 
 
 def applies_from(t: datetime) -> str:
-    """판정 작업이 장소·별칭을 매번 새로 읽으므로, 이 시각 뒤 처음 돌아오는 매일 판정(기본 06시)부터 반영됨"""
+    """판정 작업이 장소·별칭을 매번 새로 읽으므로, 이 시각 뒤 처음 돌아오는 예약 판정(기본 06시·18시)의 판정일부터 반영됨"""
     t = t.astimezone(KST)
-    run_at = t.replace(hour=settings.daily_hour, minute=settings.daily_minute, second=0, microsecond=0)
-    return str((t if t < run_at else t + timedelta(days=1)).date())
+    last = t.replace(hour=settings.run_hours[-1], minute=settings.daily_minute, second=0, microsecond=0)
+    return str((t if t < last else t + timedelta(days=1)).date())
 
 
 def place_out(s: Session, p: Place) -> dict:

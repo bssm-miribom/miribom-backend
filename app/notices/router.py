@@ -42,6 +42,15 @@ def notices(s: Session = Depends(get_session)):
     return active_notices(s)
 
 
+@router.get("/notices/{notice_id}")
+def notice_one(notice_id: int, s: Session = Depends(get_session)):
+    """공지 한 건 (지금 보이는 공지만)"""
+    for n in active_notices(s):
+        if n["id"] == notice_id:
+            return n
+    raise HTTPException(404, "없는 공지이거나 이미 내려간 공지")
+
+
 @router.post("/admin/notices", status_code=201)
 def add_notice(body: NoticeIn, acc: Account = Depends(city_account), s: Session = Depends(get_session)):
     if body.place_id and not s.get(Place, body.place_id):

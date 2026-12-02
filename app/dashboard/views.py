@@ -10,6 +10,7 @@ from app.core.config import KST, settings
 from app.auth.models import Account
 from app.judge.models import DailyResult
 from app.places.models import Alias, Place
+from app.dashboard.guide import guide_of
 from app.response.models import Checklist, Response, VisitorReport
 
 LIMIT = 5.0   # 1㎡당 5명 (miribom_ai.alert.judge.LIMIT와 같음)
@@ -17,7 +18,7 @@ STAGE = {"평상": "normal", "1단계": "stage1", "2단계": "stage2", "3단계"
          "판정 보류": "pending", "수집 실패": "failed"}
 ORDER = {"stage3": 0, "stage2": 1, "stage1": 2, "pending": 3, "failed": 4, "normal": 5}
 CROWD_LABEL = {"free": "여유", "normal": "보통", "busy": "붐빔", "very_busy": "매우 붐빔", None: "예보 준비 중"}
-DISCLAIMER = "예측에 기반한 추정치이며 실제와 다를 수 있음 · 매일 07시 갱신"
+DISCLAIMER = "예측에 기반한 추정치이며 실제와 다를 수 있음 · 매일 07시·19시 갱신"
 
 
 # ===== 판정 결과 찾기 =====
@@ -66,14 +67,27 @@ def by_name(payload: dict) -> dict[str, dict]:
 
 
 # ===== 장소 한 곳 =====
+def day_stage(overall: str, density_mid, density_high) -> str:
+    """날짜별 단계. 판정 단계가 평상·보류·실패면 그대로, 아니면 밀집도로 (중앙값 > 5 → 3단계, 상단 > 5 → 2단계, 아니면 1단계)"""
+    if overall in ("normal", "pending", "failed"):
+        return overall
+    if (density_mid or 0) > LIMIT:
+        return "stage3"
+    if (density_high or 0) > LIMIT:
+        return "stage2"
+    return "stage1"
+
+
 def forecasts(p: dict) -> list[dict]:
+    overall = stage_of(p) if p else "normal"
     dens = p.get("밀집도") or {}
     out = []
     for h, v in sorted((p.get("예측") or {}).items(), key=lambda kv: int(kv[0])):
         d = dens.get(v["날짜"]) or {}
         out.append({"horizon": int(h), "date": v["날짜"], "low": v["하위10"], "mid": v["중앙값"], "high": v["상위90"],
                     "density_mid": d.get("중앙값"), "density_high": d.get("상위90"),
-                    "worst": v.get("최악"), "density_worst": d.get("최악")})
+                    "worst": v.get("최악"), "density_worst": d.get("최악"),
+                    "stage": day_stage(overall, d.get("중앙값"), d.get("상위90"))})
     return out
 
 
@@ -151,7 +165,7 @@ def dashboard(s: Session, row: DailyResult, acc: Account) -> dict:
 
 
 RISING = ("stage3", "stage2")   # A2 급상승 장소 목록에 띄우는 단계
-STAGE_LABEL = {"stage3": "3단계 대응 필요", "stage2": "2단계 사전 대비"}
+STAGE_LABEL = {"stage3": "3단계 위험 밀집", "stage2": "2단계 혼잡 예상", "stage1": "1단계 관심 급증"}   # 포스터 이름과 같음
 
 
 def rising(s: Session, row: DailyResult, acc: Account, stage: str | None = None) -> dict:
@@ -161,7 +175,8 @@ def rising(s: Session, row: DailyResult, acc: Account, stage: str | None = None)
     if stage:
         rows = [x for x in rows if x["stage"] == stage]
     return {"meta": meta(row), "summary": summary,
-            "places": [{**x, "stage_label": STAGE_LABEL[x["stage"]]} for x in rows]}
+            "places": [{**x, "stage_label": STAGE_LABEL[x["stage"]], "action": guide_of(x["stage"])["action"]}
+                       for x in rows]}
 
 
 def place_detail(s: Session, row: DailyResult, place: Place) -> dict:
@@ -187,6 +202,7 @@ def place_detail(s: Session, row: DailyResult, place: Place) -> dict:
                       "aliases": [a.alias for a in s.scalars(select(Alias).where(Alias.place_id == place.id))]},
             "stage": base["stage"], "reason": base["reason"], "worst_case": base["worst_case"],
             "missing": base["missing"], "response_level": base["response_level"],
+            "guide": guide_of(base["stage"]),
             "intent": {**intent_of(p), "model": "kcelectra" if intent_of(p)["posts"] is not None else None},
             "surge": {"ratio": surge.get("오늘 배수"), "top1pct": surge.get("상위 기준"),
                       "year_max": surge.get("1년 최대"), "reason": surge.get("이유")},
